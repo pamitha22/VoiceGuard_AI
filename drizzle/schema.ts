@@ -1,17 +1,7 @@
 import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -25,4 +15,25 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+export const voiceAnalyses = mysqlTable("voiceAnalyses", {
+  id: int("id").autoincrement().primaryKey(),
+  source: mysqlEnum("source", ["live", "upload", "demo"]).notNull(),
+  fileName: varchar("fileName", { length: 255 }),
+  authenticity: varchar("authenticity", { length: 80 }).notNull(),
+  aiProbability: int("aiProbability").notNull(),
+  humanProbability: int("humanProbability").notNull(),
+  riskLevel: mysqlEnum("riskLevel", ["LOW", "MEDIUM", "HIGH"]).notNull(),
+  scamRisk: mysqlEnum("scamRisk", ["CLEAR", "WATCH", "HIGH"]).notNull(),
+  durationMs: int("durationMs").notNull(),
+  sampleRate: int("sampleRate").notNull(),
+  features: text("features").notNull(),
+  suspicious: text("suspicious").notNull(),
+  explanation: text("explanation").notNull(),
+  safetyAction: text("safetyAction").notNull(),
+  transcript: text("transcript"),
+  modelMode: varchar("modelMode", { length: 80 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type VoiceAnalysis = typeof voiceAnalyses.$inferSelect;
+export type InsertVoiceAnalysis = typeof voiceAnalyses.$inferInsert;

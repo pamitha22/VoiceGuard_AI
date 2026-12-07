@@ -1,0 +1,11 @@
+# VOICEGUARD AI delivery outcomes
+
+- [ ] **Command Center:** Present an overall voice-threat monitoring dashboard with readiness state, analyzed scan count, high-risk count, average authenticity signal, recent analyses, and clear entry points to live recording and file scanning.
+- [ ] **Live Detection:** Allow microphone recording with start/stop controls, visible waveform activity, duration, audio validation, and analysis initiation. Handle denied microphone access and unsupported browser behavior with readable errors.
+- [ ] **Audio Scanner:** Accept WAV, MP3, M4A, OGG, WebM, and other browser-decodable audio files, validate size/type, decode the audio, extract deterministic acoustic features, and send the selected recording through the backend analysis route.
+- [ ] **Authenticity analysis:** Evaluate spectral centroid, spectral flatness, background silence, loudness dynamics, zero-crossing behavior, clipping, and duration. Return genuine-human, AI-generated, cloned/manipulated, or inconclusive-style language with AI and human probabilities. Clearly label the current result as a heuristic fallback rather than a verified pretrained deepfake model.
+- [ ] **Scam warning separation:** Keep optional transcript/content scanning independent from voice authenticity. Detect OTP, UPI PIN, urgent transfer, bank impersonation, threat, and fear-pressure indicators, and show a separate scam risk state.
+- [ ] **Detection report:** Show authenticity result, AI probability, human probability, LOW/MEDIUM/HIGH risk, suspicious characteristics, explanation, recommended safety action, model mode, and limitations.
+- [ ] **Detection history:** Save report metadata with timestamps, result, and risk level through the backend/database when available, with a browser fallback for demo resilience. Allow opening a prior report.
+- [ ] **Demonstration mode:** Include clearly labeled simulated human and synthetic cases that exercise the full report flow without presenting them as verified model predictions.
+- [ ] **Responsive product design:** Deliver a dark navy/black premium cybersecurity dashboard with blue/cyan/violet accents, animated waveform treatment, circular score indicator, responsive navigation, and dedicated Command Center, Live Detection, Audio Scanner, Analysis Report, Detection History, and About views.

@@ -1,0 +1,20 @@
+CREATE TABLE `voiceAnalyses` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`source` enum('live','upload','demo') NOT NULL,
+	`fileName` varchar(255),
+	`authenticity` varchar(80) NOT NULL,
+	`aiProbability` int NOT NULL,
+	`humanProbability` int NOT NULL,
+	`riskLevel` enum('LOW','MEDIUM','HIGH') NOT NULL,
+	`scamRisk` enum('CLEAR','WATCH','HIGH') NOT NULL,
+	`durationMs` int NOT NULL,
+	`sampleRate` int NOT NULL,
+	`features` text NOT NULL,
+	`suspicious` text NOT NULL,
+	`explanation` text NOT NULL,
+	`safetyAction` text NOT NULL,
+	`transcript` text,
+	`modelMode` varchar(80) NOT NULL,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	CONSTRAINT `voiceAnalyses_id` PRIMARY KEY(`id`)
+);

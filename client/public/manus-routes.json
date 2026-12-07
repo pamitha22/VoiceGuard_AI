@@ -1,0 +1,10 @@
+{
+  "routes": [
+    { "path": "/", "title": "Command Center" },
+    { "path": "/live", "title": "Live Detection" },
+    { "path": "/scanner", "title": "Audio Scanner" },
+    { "path": "/report", "title": "Analysis Report" },
+    { "path": "/history", "title": "Detection History" },
+    { "path": "/about", "title": "About VOICEGUARD AI" }
+  ]
+}
