@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+numpy
+librosa
+soundfile
+torch
+transformers>=4.41
+accelerate
+python-multipart
+scikit-learn
+joblib
