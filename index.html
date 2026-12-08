@@ -13,7 +13,7 @@ button.p{background:var(--a);color:#fff;border-color:var(--a)}textarea{width:100
 .n{font-size:13px;color:var(--m)}ol{padding-left:18px;color:var(--m);font-size:14px}mark{background:#fde68a;color:#000}
 </style></head><body><main>
 <h1>🛡️ VoiceGuard</h1>
-<div class="card"><div id="badge">SAFE<small>Start listening</small></div></div>
+<div class="card"><div id="badge">BACKEND OFFLINE<small>Connect an inference server before testing</small></div></div>
 <div class="card"><button class="p" id="go">🎙️ Start listening</button> <button id="stop" disabled>Stop</button>
 <select id="lang"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="kn-IN">Kannada</option></select>
 <p class="n">Put the call on speaker. Needs about 4 seconds of speech per verdict.</p>
@@ -27,59 +27,26 @@ button.p{background:var(--a);color:#fff;border-color:var(--a)}textarea{width:100
 <p class="n">Saved clips go to data/real and data/fake on the server, ready for train.py.</p></div>
 <div class="card"><b>Transcript</b><div id="tr" class="n">…</div><textarea id="txt" placeholder="Or type what the caller said"></textarea></div>
 <div class="card"><b>Alerts</b><ol id="log"><li>None yet</li></ol></div>
-<p class="n">A warning aid, not proof. Accuracy depends on the model you train or load.</p></main>
+<p class="n">A warning aid, not proof. The browser only displays results returned by the connected backend.</p></main>
 <script>
 const $=i=>document.getElementById(i),cl=x=>Math.max(0,Math.min(1,x));
+const params=new URLSearchParams(location.search), configuredApi=params.get("api")||localStorage.getItem("voiceguard_api")||"";
+if(params.get("api"))localStorage.setItem("voiceguard_api",params.get("api"));
+const API=configuredApi.replace(/\/+$/,""),api=(path,opts)=>fetch(API+path,opts);
 const KW=[["otp",40],["one time password",40],["cvv",40],["pin",25],["password",25],["send money",35],["transfer",25],["gift card",35],["urgent",15],["immediately",12],["arrest",30],["kyc",25],["blocked",20],["anydesk",40],["teamviewer",40],["don't tell",30],["upi",20],["lottery",25],["ओटीपी",40],["ಒಟಿಪಿ",40]];
-let ctx,stream,proc,rec,chunks=[],len=0,lastSend=0,ai=null,scam=0,spoken="",busy=false,seen={},k=0,calib=null,lastPcm=null,auto=null,ac=0,nsave=0;
+let ctx,stream,proc,rec,chunks=[],len=0,lastSend=0,ai=null,scam=0,spoken="",busy=false,seen={},k=0,calib=null,lastPcm=null,auto=null,ac=0,nsave=0,backend=false;
 const lg=p=>{p=Math.max(1e-4,Math.min(1-1e-4,p));return Math.log(p/(1-p))},adj=p=>1/(1+Math.exp(-(lg(p)-k)));
 function log(m){const l=$("log");if(l.textContent==="None yet")l.innerHTML="";const li=document.createElement("li");li.textContent=new Date().toLocaleTimeString()+" – "+m;l.prepend(li)}
 function down(f,sr){const r=sr/16000,n=Math.floor(f.length/r),o=new Int16Array(n);for(let i=0;i<n;i++){let s=0,a=Math.floor(i*r),b=Math.max(a+1,Math.floor((i+1)*r));for(let j=a;j<b;j++)s+=f[j];o[i]=cl((s/(b-a)+1)/2)*65535-32768}return o}
-async function send(){
-  if(busy)return;busy=true;
-  const all=new Float32Array(len);let p=0;for(const c of chunks){all.set(c,p);p+=c.length}
-  const w=all.subarray(Math.max(0,len-ctx.sampleRate*4));let e=0;for(let i=0;i<w.length;i+=8)e+=w[i]*w[i];
-  const pcm=down(w,ctx.sampleRate);lastPcm=pcm;
-  if(auto&&Math.sqrt(e/(w.length/8))>0.004&&(++ac%2===0))save(auto);
-  if(Math.sqrt(e/(w.length/8))>0.004){
-    try{const r=await fetch("/predict_pcm",{method:"POST",body:pcm.buffer});const j=await r.json();
-      if(j.ai!=null){$("raw").textContent="Raw model output: "+j.raw.map(o=>o.label+" "+o.score.toFixed(2)).join(", ");
-        if(calib){calib.push(lg(j.ai));if(calib.length>=4){k=calib.reduce((a,b)=>a+b,0)/calib.length+1.4;$("k").value=k.toFixed(1);calib=null;ai=null;log("Calibrated to your voice and microphone")}}
-        const v=adj(j.ai);ai=ai==null?v:0.5*ai+0.5*v}}catch(x){log("Cannot reach server. Is uvicorn running?")}}
-  busy=false;render()}
-function words(){const t=(spoken+" "+$("txt").value).toLowerCase();let s=0,h=[];for(const[k,v]of KW)if(t.includes(k)){s+=v;h.push(k)}
-  scam=cl(s/70);let x=(spoken+" "+$("txt").value).trim().replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-  h.forEach(k=>x=x.replace(new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"gi"),m=>"<mark>"+m+"</mark>"));$("tr").innerHTML=x||"…";render()}
+async function checkBackend(){try{const r=await api("/health");if(!r.ok)throw Error();backend=true;$("badge").innerHTML="READY<small>Inference server connected</small>";return true}catch(e){backend=false;$("raw").textContent=API?"Raw model output: backend unavailable":"Raw model output: set ?api=https://your-backend-url";log(API?"Backend is unavailable":"GitHub Pages cannot run server.py. Deploy the backend and open this page with ?api=BACKEND_URL");return false}}
+async function send(){if(busy)return;busy=true;const all=new Float32Array(len);let p=0;for(const c of chunks){all.set(c,p);p+=c.length}const w=all.subarray(Math.max(0,len-ctx.sampleRate*4));let e=0;for(let i=0;i<w.length;i+=8)e+=w[i]*w[i];const pcm=down(w,ctx.sampleRate);lastPcm=pcm;if(auto&&Math.sqrt(e/(w.length/8))>0.004&&(++ac%2===0))save(auto);if(Math.sqrt(e/(w.length/8))>0.004&&backend){try{const r=await api("/predict_pcm",{method:"POST",body:pcm.buffer});const j=await r.json();if(j.ai!=null){$("raw").textContent="Raw model output: "+(j.raw||[]).map(o=>o.label+" "+o.score.toFixed(2)).join(", ");if(calib){calib.push(lg(j.ai));if(calib.length>=4){k=calib.reduce((a,b)=>a+b,0)/calib.length+1.4;$("k").value=k.toFixed(1);calib=null;ai=null;log("Calibrated to your voice and microphone")}}const v=adj(j.ai);ai=ai==null?v:0.5*ai+0.5*v}}catch(x){backend=false;log("Prediction failed; backend disconnected")}}busy=false;render()}
+function words(){const t=(spoken+" "+$("txt").value).toLowerCase();let s=0,h=[];for(const[k,v]of KW)if(t.includes(k)){s+=v;h.push(k)}scam=cl(s/70);let x=(spoken+" "+$("txt").value).trim().replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));h.forEach(k=>x=x.replace(new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"gi"),m=>"<mark>"+m+"</mark>"));$("tr").innerHTML=x||"…";render()}
 $("txt").oninput=words;
-function render(){
-  const a=ai==null?0:ai;$("av").textContent=ai==null?"–":Math.round(a*100)+"% – "+(a<.35?"likely REAL":a<.65?"uncertain":"likely AI");
-  $("ab").style.width=a*100+"%";$("sv").textContent=Math.round(scam*100)+"%";$("sb").style.width=scam*100+"%";
-  const risk=Math.max(scam*.8+a*.4,scam>.55?.75:0,(a>.7&&scam>.2)?.8:0);
-  let L="SAFE",c="var(--g)",m=ai==null?"Listening…":a<.35?"Voice looks real, no scam words":"No warning signs so far";
-  if(a>=.65&&scam<.2){L="AI VOICE";c="var(--y)";m="Voice is likely AI-generated. Verify who is calling."}
-  if(risk>=.6){L="DANGER";c="var(--r)";m="Do NOT share OTP, PIN or money. Hang up, call official number."}
-  else if(risk>=.3&&L==="SAFE"){L="CAUTION";c="var(--y)";m="Suspicious. Verify the caller another way."}
-  $("badge").style.background=c;$("badge").innerHTML=L+"<small>"+m+"</small>";
-  if(L!=="SAFE"&&!seen[L]){seen[L]=1;log(L+" (AI "+Math.round(a*100)+"%, scam "+Math.round(scam*100)+"%)");if(L==="DANGER"&&navigator.vibrate)navigator.vibrate([300,100,300])}}
-$("go").onclick=async()=>{
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){log("Microphone blocked");return}
-  ctx=new AudioContext();const src=ctx.createMediaStreamSource(stream);proc=ctx.createScriptProcessor(4096,1,1);
-  chunks=[];len=0;lastSend=Date.now();ai=null;spoken="";
-  proc.onaudioprocess=e=>{const d=new Float32Array(e.inputBuffer.getChannelData(0));chunks.push(d);len+=d.length;
-    while(len-chunks[0].length>ctx.sampleRate*4){len-=chunks[0].length;chunks.shift()}
-    if(Date.now()-lastSend>2000&&len>ctx.sampleRate*3){lastSend=Date.now();send()}};
-  src.connect(proc);proc.connect(ctx.destination);$("go").disabled=true;$("stop").disabled=false;
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(SR){rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=$("lang").value;
-    rec.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";spoken=t;words()};
-    rec.onend=()=>{if(proc)try{rec.start()}catch(e){}};try{rec.start()}catch(e){}}};
-$("stop").onclick=()=>{if(proc){proc.disconnect();proc=null}if(rec)rec.stop();stream.getTracks().forEach(t=>t.stop());ctx.close();$("go").disabled=false;$("stop").disabled=true};
-$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;const fd=new FormData();fd.append("file",f);
-  try{const j=await(await fetch("/predict_file",{method:"POST",body:fd})).json();if(j.ai!=null){ai=j.ai;log(f.name+": average AI probability "+Math.round(j.ai*100)+"%, highest chunk "+Math.round(j.max*100)+"%");render()}else log("File too short")}catch(x){log("Cannot reach server")}};
-$("k").oninput=e=>{k=+e.target.value};
-$("cal").onclick=()=>{if(!proc){log("Press Start listening first, then calibrate");return}calib=[];log("Calibrating: speak normally for about 10 seconds")};
-const save=async lab=>{if(!lastPcm){log("Nothing recorded yet");return}try{await fetch("/save?label="+lab,{method:"POST",body:lastPcm.buffer});nsave++;$("cnt").textContent=lab.toUpperCase()+" clips saved: "+nsave}catch(e){log("Save failed")}};
-const startAuto=l=>{if(!proc){log("Press Start listening first");return}auto=l;ac=0;nsave=0;log("Collecting "+l.toUpperCase()+" clips. Keep the voice playing.")};
-$("ar").onclick=()=>startAuto("real");$("af").onclick=()=>startAuto("fake");$("as").onclick=()=>{auto=null;log("Stopped collecting")};
-$("sr").onclick=()=>save("real");$("sf").onclick=()=>save("fake");
+function render(){const a=ai==null?0:ai;$("av").textContent=ai==null?"–":Math.round(a*100)+"% – "+(a<.35?"likely REAL":a<.65?"uncertain":"likely AI");$("ab").style.width=a*100+"%";$("sv").textContent=Math.round(scam*100)+"%";$("sb").style.width=scam*100+"%";const risk=Math.max(scam*.8+a*.4,scam>.55?.75:0,(a>.7&&scam>.2)?.8:0);let L=backend?"SAFE":"BACKEND OFFLINE",c=backend?"var(--g)":"var(--r)",m=backend?(ai==null?"Listening…":a<.35?"Voice looks real, no scam words":"No warning signs so far"):"Connect the FastAPI inference server; no verdict is available";if(backend&&a>=.65&&scam<.2){L="AI VOICE";c="var(--y)";m="Voice is likely AI-generated. Verify who is calling."}if(backend&&risk>=.6){L="DANGER";c="var(--r)";m="Do NOT share OTP, PIN or money. Hang up, call official number."}else if(backend&&risk>=.3&&L==="SAFE"){L="CAUTION";c="var(--y)";m="Suspicious. Verify the caller another way."}$("badge").style.background=c;$("badge").innerHTML=L+"<small>"+m+"</small>";if(backend&&L!=="SAFE"&&!seen[L]){seen[L]=1;log(L+" (AI "+Math.round(a*100)+"%, scam "+Math.round(scam*100)+"%)");if(L==="DANGER"&&navigator.vibrate)navigator.vibrate([300,100,300])}}
+$("go").onclick=async()=>{if(!await checkBackend())return;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){log("Microphone blocked");return}ctx=new AudioContext();const src=ctx.createMediaStreamSource(stream);proc=ctx.createScriptProcessor(4096,1,1);chunks=[];len=0;lastSend=Date.now();ai=null;spoken="";proc.onaudioprocess=e=>{const d=new Float32Array(e.inputBuffer.getChannelData(0));chunks.push(d);len+=d.length;while(chunks.length&&len-chunks[0].length>ctx.sampleRate*4){len-=chunks[0].length;chunks.shift()}if(Date.now()-lastSend>2000&&len>ctx.sampleRate*3){lastSend=Date.now();send()}};src.connect(proc);proc.connect(ctx.destination);$("go").disabled=true;$("stop").disabled=false;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=$("lang").value;rec.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+" ";spoken=t;words()};rec.onend=()=>{if(proc)try{rec.start()}catch(e){}};try{rec.start()}catch(e){}}};
+$("stop").onclick=()=>{if(proc){proc.disconnect();proc=null}if(rec)rec.stop();if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close();$("go").disabled=false;$("stop").disabled=true};
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f||!await checkBackend())return;const fd=new FormData();fd.append("file",f);try{const j=await(await api("/predict_file",{method:"POST",body:fd})).json();if(j.ai!=null){ai=j.ai;if(j.raw)$("raw").textContent="Raw model output: "+j.raw.map(o=>o.label+" "+o.score.toFixed(2)).join(", ");log(f.name+": average AI probability "+Math.round(j.ai*100)+"%, highest chunk "+Math.round(j.max*100)+"%");render()}else log("File too short")}catch(x){log("Prediction failed")}};
+$("k").oninput=e=>{k=+e.target.value};$("cal").onclick=()=>{if(!proc){log("Press Start listening first, then calibrate");return}calib=[];log("Calibrating: speak normally for about 10 seconds")};
+const save=async lab=>{if(!lastPcm){log("Nothing recorded yet");return}try{await api("/save?label="+encodeURIComponent(lab),{method:"POST",body:lastPcm.buffer});nsave++;$("cnt").textContent=lab.toUpperCase()+" clips saved: "+nsave}catch(e){log("Save failed")}};const startAuto=l=>{if(!proc){log("Press Start listening first");return}auto=l;ac=0;nsave=0;log("Collecting "+l.toUpperCase()+" clips. Keep the voice playing")};$("ar").onclick=()=>startAuto("real");$("af").onclick=()=>startAuto("fake");$("as").onclick=()=>{auto=null;log("Stopped collecting")};$("sr").onclick=()=>save("real");$("sf").onclick=()=>save("fake");
+checkBackend();
 </script></body></html>
